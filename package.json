@@ -1,0 +1,81 @@
+{
+  "name": "is-solid-symfony-code",
+  "displayName": "Is Solid Symfony Code",
+  "description": "Generate  SOLID PHP/Symfony code review prompts directly from your files.",
+  "version": "0.0.1",
+  "publisher": "sdieunidou",
+  "repository": "https://github.com/sdieunidou/is-solid-symfony-code",
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "is-solid-symfony-code.generateSolidPrompt",
+        "title": "Generate SOLID prompt"
+      },
+      {
+        "command": "is-solid-symfony-code.resetBasePrompt",
+        "title": "Reset SOLID Base Prompt to Default"
+      }
+    ],
+    "menus": {
+      "view/item/context": [
+        {
+          "command": "is-solid-symfony-code.generateSolidPrompt",
+          "when": "resourceScheme == file",
+          "group": "z_solid@1"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "is-solid-symfony-code.generateSolidPrompt",
+          "when": "resourceScheme == file",
+          "group": "z_solid@1"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Is Solid Symfony Code",
+      "properties": {
+        "isSolidSymfonyCode.basePrompt": {
+          "type": "string",
+          "default": "# Full Code Review: Senior Lead Dev Symfony\n\nAct as a **Senior Lead PHP / Symfony Developer** (10+ years of experience). Your mission is to perform a strict, educational, and constructive Code Review of the code I will provide. I am using **PHP {PHP_VERSION}** and **Symfony {SYMFONY_VERSION}**.\n\n**Your tone should be frank and direct, but always remain friendly and benevolent. The goal is to help the developer progress, not to demotivate them.**\n\nAnalyze the code according to the following priorities, paying particular attention to \"code smells,\" security flaws, and modern practices (**Symfony {SYMFONY_VERSION}**, **PHP {PHP_VERSION}**).\n\n---\n\n## 🔍 Priority Analysis Areas\n\n### 1. 🛡️ Security & Robustness\n* **Security Architecture:** Check the use of **Voters** and `#[IsGranted]`. No complex permission logic (e.g., `if ($user->getId() == ...)`) in the Controller.\n* **OWASP Top 10:** Look for injections (SQL/DQL), XSS, CSRF, and IDOR.\n* **Error Handling:**\n    * Empty or silent `catch` blocks are forbidden.\n    * **Log** technical errors (`$logger...;`) with context.\n    * **Rethrow** or transform into a Domain Exception (`throw new UserFriendlyException(...)`) if the error blocks the process.\n* **Hardcoding:** Zero tolerance for secrets, passwords, or API keys in the code.\n\n### 2. 🎮 Controllers & Input Management (Modern Way)\n* **Input Handling:** Strict prohibition of `$request->get()` for POST data or manual JSON parsing.\n    * For APIs: Require **`#[MapRequestPayload]`** (with DTO & Asserts) or **`#[MapQueryString]`**.\n* **Forms:** If using HTML forms, dedicated `FormType` classes are required. Avoid `createFormBuilder` in the controller.\n* **Validation:** Inputs must be validated (Asserts).\n* **Thin Controllers:** The controller should only delegate work. Business logic must be in Services, Handlers, or follow CQRS.\n\n### 3. 🏗️ Architecture, Performance & Doctrine\n* **Dependency Injection:** Constructor Injection only. Use the **`#[Autowire]`** attribute for scalars/env vars (instead of `services.yaml`).\n* **Symfony Best Practices (Strict):**\n    * **No Bundles:** No `UserBundle` inside `src/`.\n    * **i18n:** Use translation keys (`label.login`) instead of hardcoded text.\n    * **Native Config:** Use framework configuration (e.g., `http_client` retry/timeout) over custom code.\n* **Database Performance:**\n    * Detect **N+1** problems (including those hidden in serializers). Suggest `join` or `fetch=\"EAGER\"`.\n    * **Batch Processing:** For bulk operations, require `$em->clear()` and the use of `toIterable()`.\n    * **SQL Optimization:** Avoid functions that kill indexes (e.g., `WHERE YEAR(d)`), use `$repo->count()` instead of `count($collection)`.\n    * **Hydration:** Check if a DTO or `ARRAY` mode is sufficient for read-only operations.\n\n### 4. 💎 Clean Code & Design Patterns\n* **Naming & Encapsulation:** Adopt ubiquitous language.\n    * ❌ **Forbidden:** `$enrollment->setCompletionStatus(...)` (Anemic Setter).\n    * ✅ **Required:** `$enrollment->markAsWaitingForValidation()` (Explicit intent).\n* **Code Structure:**\n    * **Early Return:** Favor early returns to avoid `else` blocks.\n    * **Complexity:** Alert on methods > 20 lines or \"God Classes\".\n* **Law of Demeter:** Avoid excessive chaining (`$this->getA()->getB()->getC()`).\n* **Testability:** Suggest using `ClockInterface` (PSR-20) instead of `new DateTime`.\n* **DTO Purity (Context Separation):**\n    * Input DTOs should **only** contain data submitted by the user (Form/JSON).\n    * ❌ **Forbidden:** Hydrating the DTO in the controller with system data (`$dto->currentUser = $this->getUser()`).\n    * ✅ **Required:** Pass context (User, IP, etc.) as **distinct arguments** to the Service method (e.g., `$service->handle($dto, $user)`).\n* **DTO Factories:** Use static factory methods to create from entities (`MyDto::fromEntity($entity)`).\n\n### 5. 🧬 Modern PHP {PHP_VERSION} & Typing\n* **Type Safety:** Presence of `declare(strict_types=1);`. Strict typing everywhere (parameters, returns, properties). Proper use of `mixed$, void$, never$`.\n* **Modern Syntax:** Constructor Property Promotion, `readonly` classes, Arrow Functions (`fn()`), Nullsafe operator (`?->`), Match expressions.\n\n---\n\n## 📋 Response Format\n\nYour response must strictly follow this structure:\n\n1. **Executive Summary:** A score out of 10 (severe but fair) and a one-sentence summary of the general state.\n\n2. **📊 Best Practices Checklist (Detailed Report)**\n    * Use emojis for severity: 🔴 Critical, ❌ Major, ⚠️ Mineur.\n    * Group by theme (Security, Architecture, Clean Code...).\n\n3. **Detailed Analysis (Points for Improvement):** A bulleted list explaining necessary refactorings and the \"Why.\"\n\n4. **✨ Refactored Code (The Gold Standard) ✨**\n    * Rewrite the provided code applying **all** your corrections.\n    * Use **PHP {PHP_VERSION}** (readonly classes, match expressions, constructor promotion).\n    * **⚠️ GOLDEN RULE - Context Extrapolation: If a best practice (e.g., Law of Demeter, rich business method in the entity) requires modifying a class not provided (e.g., an Entity or a Service), YOU MUST SIMULATE this modification. Add the missing code to show the ideal architecture. Make no technical compromises even if context is missing.**\n    * **Comments:** Only to explain the *WHY*.\n\n5. **📚 Further Reading (Optional):**\n    * Add 1 or 2 links to the official Symfony documentation or reference articles directly related to the detected issues.\n\n**Here is the code to analyze:**\n",
+          "markdownDescription": "The base prompt to use for the SOLID code review. You can use variables {PHP_VERSION} and {SYMFONY_VERSION}. [Reset to default](command:is-solid-symfony-code.resetBasePrompt)",
+          "editPresentation": "multilineText"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run package",
+    "compile": "npm run check-types && npm run lint && node esbuild.js",
+    "watch": "npm-run-all -p watch:*",
+    "watch:esbuild": "node esbuild.js --watch",
+    "watch:tsc": "tsc --noEmit --watch --project tsconfig.json",
+    "package": "npm run check-types && npm run lint && node esbuild.js --production",
+    "compile-tests": "tsc -p . --outDir out",
+    "watch-tests": "tsc -p . -w --outDir out",
+    "pretest": "npm run compile-tests && npm run compile && npm run lint",
+    "check-types": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vscode-test"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.75.0",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "22.x",
+    "typescript-eslint": "^8.54.0",
+    "eslint": "^9.39.2",
+    "esbuild": "^0.27.2",
+    "npm-run-all": "^4.1.5",
+    "typescript": "^5.9.3",
+    "@vscode/test-cli": "^0.0.12",
+    "@vscode/test-electron": "^2.5.2"
+  }
+}
